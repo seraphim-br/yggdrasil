@@ -5,10 +5,12 @@ import yggdrasil.block.PullPage;
 import yggdrasil.block.PushPage;
 import yggdrasil.meta.DistanceUtil;
 import yggdrasil.meta.LeafLocation;
+import yggdrasil.meta.NeuralInput;
 import yggdrasil.meta.Point;
 import yggdrasil.meta.Uuid;
 
-public class PointCity extends EntityCity implements Point<PointCity>, LeafLocation<PointCity> {
+public class PointCity extends EntityCity 
+        implements Point<PointCity>, LeafLocation<PointCity>, NeuralInput<PointCity> {
  
     protected Uuid uuid = Uuid.generator();
     public static Uuid classId = Uuid.fromString("26126211-C189-161E-9885-3580B7768D57");
@@ -103,5 +105,13 @@ public class PointCity extends EntityCity implements Point<PointCity>, LeafLocat
     @Override
     public void setLeafPageId(long pageId) {
         leafPageId=pageId;        
+    }
+
+    @Override
+    public double[] getInput() {
+        double input [] = new double[this.numberOfDimensions()];
+        input[0]=this.getLatitude();
+        input[1]=this.getLongitude();
+        return input;
     }
 }

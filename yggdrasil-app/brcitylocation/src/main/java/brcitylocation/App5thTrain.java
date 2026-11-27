@@ -25,7 +25,7 @@ import org.nd4j.linalg.lossfunctions.LossFunctions;
 import java.io.File;
 import java.io.IOException;
 
-public class App5stTrain {
+public class App5thTrain {
 
 
     public static final String DIR_ROOT = System.getProperty("user.dir");
@@ -48,7 +48,7 @@ public class App5stTrain {
 
         // 2. Leitura do arquivo iris.txt
         RecordReader recordReader = new CSVRecordReader(numLinesToSkip, delimiter);
-        recordReader.initialize(new FileSplit(new File(App5stTrain.FILE_FULL)));
+        recordReader.initialize(new FileSplit(new File(App5thTrain.FILE_FULL)));
 
         // Converte os dados lidos em um DataSet com One-Hot Encoding automático para as 3 classes
         DataSetIterator iterator = new RecordReaderDataSetIterator(recordReader, batchSize, labelIndex, numClasses);
@@ -59,17 +59,17 @@ public class App5stTrain {
         SplitTestAndTrain testAndTrain = allData.splitTestAndTrain(0.80);
 
         DataSet trainingData = testAndTrain.getTrain();
-        trainingData.save(new File(App5stTrain.FILE_TRAIN));
+        trainingData.save(new File(App5thTrain.FILE_TRAIN));
 
         DataSet testData = testAndTrain.getTest();
-        testData.save(new File(App5stTrain.FILE_TEST));
+        testData.save(new File(App5thTrain.FILE_TEST));
 
         // 4. Normalização dos dados (Média 0 e Desvio Padrão 1)
         DataNormalization normalizer = new NormalizerStandardize();
         normalizer.fit(trainingData);           // Calcula estatísticas apenas no treino
         normalizer.transform(trainingData);     // Aplica no treino
         normalizer.transform(testData);         // Aplica no teste        
-        File normalizerFile = new File(App5stTrain.FILE_NORM);
+        File normalizerFile = new File(App5thTrain.FILE_NORM);
         NormalizerSerializer.getDefault().write(normalizer, normalizerFile);
 
         // 5. Configuração da Arquitetura MLP (4 -> 8 -> 3)
@@ -118,7 +118,7 @@ public class App5stTrain {
             model.fit(trainingData);
         }
 
-        model.save(new File(App5stTrain.FILE_NEURAL));
+        model.save(new File(App5thTrain.FILE_NEURAL));
 
         // 7. Avaliação nos dados de teste
         Evaluation eval = new Evaluation(numClasses);
