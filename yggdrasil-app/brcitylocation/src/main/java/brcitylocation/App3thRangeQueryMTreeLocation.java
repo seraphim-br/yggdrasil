@@ -11,7 +11,7 @@ import yggdrasil.query.RangeQueryMTreeLocation;
 import yggdrasil.storage.File;
 import yggdrasil.storage.MTree;
 
-public class App15thRangeQueryMTreeLocation {
+public class App3thRangeQueryMTreeLocation {
     public static void main(String[] args) throws NumberFormatException, IOException {
         BufferedReader txtFile = new BufferedReader(
                 new InputStreamReader(new FileInputStream(App1stInsert.FILE_BASE)));

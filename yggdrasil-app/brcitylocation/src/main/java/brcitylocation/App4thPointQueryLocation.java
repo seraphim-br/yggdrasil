@@ -14,7 +14,7 @@ import yggdrasil.query.RangeQueryMTreeLocation;
 import yggdrasil.storage.File;
 import yggdrasil.storage.MTree;
 
-public class App16thPointQueryLocation {
+public class App4thPointQueryLocation {
 
     public static final String FILE_TREINO_POINT_MTREE = App1stInsert.DIR_DATA+"/treino_point_mtree.txt";
     public static void main(String[] args) throws NumberFormatException, IOException {
