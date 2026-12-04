@@ -1,7 +1,12 @@
 package brcitylocation;
+import org.apache.commons.io.FileUtils;
 import org.datavec.api.records.reader.RecordReader;
 import org.datavec.api.records.reader.impl.csv.CSVRecordReader;
+import org.datavec.api.records.reader.impl.transform.TransformProcessRecordReader;
 import org.datavec.api.split.FileSplit;
+import org.datavec.api.transform.TransformProcess;
+import org.datavec.api.transform.schema.Schema;
+import org.datavec.api.writable.Writable;
 import org.deeplearning4j.datasets.datavec.RecordReaderDataSetIterator;
 import org.deeplearning4j.nn.conf.MultiLayerConfiguration;
 import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
@@ -24,6 +29,11 @@ import org.nd4j.linalg.lossfunctions.LossFunctions;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 public class App5thTrain {
 
@@ -36,6 +46,7 @@ public class App5thTrain {
     public static final String FILE_TEST = DIR_DATA+"/point-mtree-test.bin";
     public static final String FILE_NORM = DIR_DATA+"/point-mtree-norm.bin";
     public static final String FILE_NEURAL = DIR_DATA+"/point-mtree-neural.zip";
+    public static final String FILE_TRANSFORM = DIR_DATA+"/point-mtree-transform.json";
 
     public static void main(String[] args) throws IOException, InterruptedException {
 
@@ -43,15 +54,50 @@ public class App5thTrain {
         int numLinesToSkip = 0; // Mude para 1 se o iris.txt tiver cabeçalho
         char delimiter = '\t';
         int labelIndex = 2;     // Índice da coluna de classe (0 a 3 são entradas, 4 é a saída)
-        int numClasses = 100;     // 3 espécies de Iris
         int batchSize = 5507;    // Total de amostras na base Iris
 
         // 2. Leitura do arquivo iris.txt
         RecordReader recordReader = new CSVRecordReader(numLinesToSkip, delimiter);
         recordReader.initialize(new FileSplit(new File(App5thTrain.FILE_FULL)));
 
-        // Converte os dados lidos em um DataSet com One-Hot Encoding automático para as 3 classes
-        DataSetIterator iterator = new RecordReaderDataSetIterator(recordReader, batchSize, labelIndex, numClasses);
+        //2.1 Mapear classe presentes
+        Set<Integer> classesPresentes = new TreeSet<>();
+        while (recordReader.hasNext()) {
+            List<Writable> linha = recordReader.next();
+            int valor = linha.get(labelIndex).toInt();
+            classesPresentes.add(valor);
+        }
+        int numClassesReais= classesPresentes.size();
+        System.out.println("numero classe="+numClassesReais);
+        recordReader.close();
+
+        // 2.2 Converter apenas os números presentes para List<String> ordenada
+        List<String> categoriasValidas = classesPresentes.stream()
+            .map(String::valueOf)
+            .collect(Collectors.toList());
+
+        // 2.3 Configurar o Schema e o TransformProcess dinâmico
+        Schema schema = new Schema.Builder()
+                .addColumnsDouble("latitude", "longitude")
+                .addColumnString("pageid")
+                .build();
+
+        TransformProcess tp = new TransformProcess.Builder(schema)
+                // Converte o texto do pageid para categoria e depois para índice contínuo (0 até total - 1)
+                .stringToCategorical("pageid", categoriasValidas)
+                .categoricalToInteger("pageid")
+                .build();
+
+        // 2.4. Segunda leitura: alimentar a rede neural já com as classes reclassificadas
+        RecordReader baseReader = new CSVRecordReader(numLinesToSkip, delimiter);
+        baseReader.initialize(new FileSplit(new File(App5thTrain.FILE_FULL)));
+
+        RecordReader transformReader = new TransformProcessRecordReader(baseReader, tp);
+
+        // 2.5 Converte os dados lidos em um DataSet com One-Hot Encoding automático para as classes
+        DataSetIterator iterator = new RecordReaderDataSetIterator(
+            transformReader, batchSize, labelIndex, numClassesReais
+        );
         DataSet allData = iterator.next();
         allData.shuffle(42); // Embaralha os dados usando uma semente fixa
 
@@ -102,7 +148,7 @@ public class App5thTrain {
                 // Camada de Saída (Recebe 8 entradas, possui 3 saídas e ativação Softmax)
                 .layer(new OutputLayer.Builder(LossFunctions.LossFunction.MCXENT)
                         .nIn(128)
-                        .nOut(numClasses)
+                        .nOut(numClassesReais)
                         .activation(Activation.SOFTMAX)
                         .build())
                 .build();
@@ -120,8 +166,13 @@ public class App5thTrain {
 
         model.save(new File(App5thTrain.FILE_NEURAL));
 
+        // 7. Salvando transform process
+        String json = tp.toJson();
+        FileUtils.writeStringToFile(new File(FILE_TRANSFORM), json, StandardCharsets.UTF_8);
+        System.out.println("Mapeamento salvo com sucesso em: " + FILE_TRANSFORM);
+
         // 7. Avaliação nos dados de teste
-        Evaluation eval = new Evaluation(numClasses);
+        Evaluation eval = new Evaluation(numClassesReais);
         INDArray output = model.output(testData.getFeatures());
         eval.eval(testData.getLabels(), output);
 

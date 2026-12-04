@@ -33,6 +33,8 @@ import yggdrasil.meta.NeuralInput;
 import yggdrasil.storage.MTree;
 
 import org.bytedeco.librealsense2.rs2_update_progress_callback;
+import org.datavec.api.transform.TransformProcess;
+import org.datavec.api.transform.transform.categorical.StringToCategoricalTransform;
 import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.dataset.api.preprocessor.DataNormalization;
@@ -49,14 +51,19 @@ public abstract class PointQueryNeuralMtree
 
     private final M object;
     private final DataNormalization dataNormal;
-    private final  MultiLayerNetwork layerNet;
+    private final MultiLayerNetwork layerNet;
+    private final List<String> categoriasValidas;
 
     public PointQueryNeuralMtree(MTree<M> mtree, M object, 
-            DataNormalization dataNormal, MultiLayerNetwork layerNet) {
+            DataNormalization dataNormal, MultiLayerNetwork layerNet, 
+            TransformProcess transform) {
         super(mtree);
         this.object = object;
         this.dataNormal=dataNormal;
         this.layerNet=layerNet;
+        StringToCategoricalTransform catTransform =
+            (StringToCategoricalTransform) transform.getActionList().get(0).getTransform();
+        this.categoriasValidas = catTransform.getStateNames();
     }
 
     @Override
@@ -90,7 +97,8 @@ public abstract class PointQueryNeuralMtree
         Arrays.sort(indices, (a, b) -> Double.compare(probabilidades[b], probabilidades[a]));
         i=0;
         while((i<indices.length) && (probabilidades[indices[i]]>0.01)){
-            pageid=indices[i];
+            pageid=Integer.parseInt(categoriasValidas.get(indices[i]));
+
             //System.out.println("pageid="+pageid+" proba="+probabilidades[indices[i]]);
             Node node = se.load(pageid);
             // pq pode inferir um nó que não é folha ser resposta para o novo dado
@@ -107,6 +115,7 @@ public abstract class PointQueryNeuralMtree
                 }
             }
             i++;
+            break;
         }
         se.close();
         return result;
